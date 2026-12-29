@@ -2,7 +2,7 @@
 
 **把中文视频做成封面，把值得回看的片段整理成笔记。**
 
-在 Codex 中给出本地视频、录音或文件夹路径。两个项目级 Skill 共用一份转写稿，可以单独使用。首版面向 Apple Silicon Mac。
+VideoMind 是一套面向中文音视频的 Agent Skills。给出本地视频、录音或文件夹路径，就能制作封面或整理笔记。两个 Skill 可单独使用，也能复用同一份转写稿。
 
 [让 Agent 帮我安装](INSTALL.md) · [查看总结样例](docs/examples/summary.md) · [使用指南](docs/usage.md) · [反馈问题](CONTRIBUTING.md)
 
@@ -30,18 +30,22 @@
 
 ## 开始使用
 
-用 Codex 打开整个仓库，把下面这段发给 Agent。
+首版需要搭载 Apple 芯片的 Mac 和 macOS 15 或更高版本，已在 Codex 验证。其他 Agent 需要能读取本地文件、执行命令并加载项目中的 `.agents/skills/`，兼容性尚未验证。
 
-> 请阅读仓库根目录的 INSTALL.md，帮我安装 VideoMind 的封面和总结功能。先检查环境、下载量和安装位置，等我确认后再安装并验证。只在本项目里安装。
+用 Agent 打开整个仓库，把下面这段发给它。
 
-手动安装需预装 uv 和 Python 3.12.13。首次下载约 1.5 GiB 模型，另需依赖和临时空间。自动选帧需要 Swift，建议使用 macOS 14+。如未安装 Chrome，首次渲染会额外下载项目专用 Chromium。
+> 请阅读仓库根目录的 INSTALL.md，帮我安装 VideoMind 的封面和总结功能。先检查环境、下载量和安装位置，等我确认后再安装并验证。Skill 和依赖只装在项目内，Python 解释器可由 uv 共享管理。
+
+**无需预装 uv 或 Python。** 第一条命令只做预检，确认后再执行第二条。脚本优先复用本机的 uv 和 CPython 3.12.x。缺少可用的 uv 时，才在项目内准备备用版。缺少 Python 时，uv 会将解释器装到共享目录。项目依赖仍隔离在 `.venv/` 中。无需更换系统 Python 或修改 PATH。
+
+首次下载约 1.5 GiB 模型，另需依赖和临时空间。自动选帧和人像抠图需要 Swift，安装 Apple 命令行工具即可，无需完整 Xcode。如未安装 Chrome，首次渲染会额外下载项目专用 Chromium。
 
 ```sh
 ./setup.sh --plan --cover
 ./setup.sh --cover
 ```
 
-安装后在仓库中新建 Codex 会话。只要转写和总结可将两处参数换成 `--summary`。
+安装后在仓库中新建会话。以下示例使用 Codex 的调用方式。只要转写和总结可将两处参数换成 `--summary`。
 
 | 你可以直接说 | 结果 |
 | --- | --- |

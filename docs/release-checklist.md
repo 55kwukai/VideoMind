@@ -2,14 +2,11 @@
 
 ## 交付范围
 
-在根目录核对待发布提交，确保 README 和示例都已提交。只从已审查的 Git 提交生成候选包，未提交的修改不会进入压缩包。
+在根目录核对待发布提交，确保 README 和示例都已提交。发布已审查的 Git 提交，用户可通过 GitHub 下载源码 ZIP，无需维护本地压缩包。
 
 ```sh
 git status --short
 git ls-tree -r --name-only HEAD
-mkdir -p dist
-git archive --format=zip --prefix=VideoMind/ -o dist/VideoMind-0.1.0-beta.zip HEAD
-unzip -t dist/VideoMind-0.1.0-beta.zip
 ```
 
 核对以下内容及脚本的可执行位。
@@ -19,7 +16,7 @@ unzip -t dist/VideoMind-0.1.0-beta.zip
 - .agents/skills 下的 video-cover 与 media-summary 源码、模板、说明，新安装包省略旧兼容入口
 - 确认包含 MIT LICENSE 及所需第三方声明，检查示例图、文稿和链接中是否含个人信息
 
-不得打包个人配置、.cache、.venv、tools、登录凭证、真实用户输入、归档或历史导出。核对打包后的实际文件清单。确认依赖、模型、字体及示例的分发条件。换一台没有旧缓存的 Apple Silicon Mac 从零安装，测试安装、升级、停用一个 Skill 和全部卸载，确认成品与共享环境未被误删。
+不得打包个人配置、.cache、.venv、tools、登录凭证、真实用户输入、归档或历史导出。核对待发布提交的实际文件清单。确认依赖、模型、字体及示例的分发条件。换一台没有旧缓存的 Apple Silicon Mac 从零安装，测试安装、升级、停用一个 Skill 和全部卸载，确认成品与共享环境未被误删。
 
 ## 体验验证
 

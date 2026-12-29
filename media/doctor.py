@@ -1,5 +1,5 @@
 import platform
-import shutil
+import subprocess
 from importlib.metadata import version, PackageNotFoundError
 from engine import DATA, MODEL, ROOT
 
@@ -8,12 +8,21 @@ def check(feature):
     problems = []
     if (platform.system(), platform.machine()) != ('Darwin','arm64'):
         problems.append('本地转写需要 Apple Silicon Mac')
+    elif int(platform.mac_ver()[0].split('.')[0]) < 15:
+        problems.append('本地转写需要 macOS 15 或更高版本')
     packages = ['imageio-ffmpeg', 'mlx-whisper']
     if feature == 'cover':
         packages.append('playwright')
         from cover_browser import system_chrome, CACHE
         print('浏览器',system_chrome() or f'使用项目 Chromium（缺失时自动下载至 {CACHE}）')
-        print('人像模式需要 macOS 14+ 和 Swift', shutil.which('swift') or '未找到 Swift')
+        try:
+            subprocess.run(['xcrun', '--find', 'swift'], check=True, capture_output=True)
+            subprocess.run(['swift', '-module-cache-path', ROOT/'.cache/swift', '-e',
+                            'import AVFoundation; import Vision; import CoreImage; _ = VNGenerateForegroundInstanceMaskRequest()'],
+                           check=True, capture_output=True, timeout=90)
+            print('Swift 和 Vision 加载成功')
+        except (OSError, subprocess.SubprocessError):
+            print('警告：自动选帧和人像抠图未就绪，请检查或更新 Apple 命令行工具。纯文字封面仍可用。')
     for package in packages:
         try:
             print(package, version(package))
