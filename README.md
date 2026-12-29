@@ -26,7 +26,14 @@ VideoMind 是一套面向中文音视频的 Agent Skills。给出本地视频、
 
 > **01:37–02:13**　聚餐时说“都可以”，被冒犯时笑笑带过。讲者认为，朋友从这些反应里很难知道你的偏好和边界。
 
-默认按画面和个人偏好排版，语音仅用于文案。[浏览九款预设](docs/gallery/) · [自动选帧](.agents/skills/video-cover/references/styles.md)
+## 不同画面怎么排版
+
+| [访谈片段](https://www.douyin.com/video/7564068389666484404) | [简佳人儿](https://www.douyin.com/video/7716915963300799970) | [郑点小铃钱](https://www.douyin.com/video/7722409221485274852) |
+| :---: | :---: | :---: |
+| ![横屏访谈按人脸裁切](docs/examples/interview.png) | ![竖屏口播保留原景](docs/examples/talk.png) | ![网球日常避开片头大字](docs/examples/vlog.png) |
+| 横屏单人镜头放大主体 | 让出底部字幕区 | 跳过大字片头，标题放上方 |
+
+这些是实际测试输出。网球视频使用分享文案拟题。默认根据画面和已保存的偏好选版，音频仅用于文案。可指定时间点、换照片、改标题，或让 Agent 记住某种形式的风格。[浏览九款预设](docs/gallery/) · [了解自动选帧](.agents/skills/video-cover/references/styles.md)
 
 ## 开始使用
 
@@ -35,8 +42,6 @@ VideoMind 是一套面向中文音视频的 Agent Skills。给出本地视频、
 用 Agent 打开整个仓库，把下面这段发给它。
 
 > 请阅读仓库根目录的 INSTALL.md，帮我安装 VideoMind 的封面和总结功能。先检查环境、下载量和安装位置，等我确认后再安装并验证。Skill 和依赖只装在项目内，Python 解释器可由 uv 共享管理。
-
-**无需预装 uv 或 Python。** 第一条命令只做预检，确认后再执行第二条。脚本优先复用本机的 uv 和 CPython 3.12.x。缺少可用的 uv 时，才在项目内准备备用版。缺少 Python 时，uv 会将解释器装到共享目录。项目依赖仍隔离在 `.venv/` 中。无需更换系统 Python 或修改 PATH。
 
 首次下载约 1.5 GiB 模型，另需依赖和临时空间。自动选帧和人像抠图需要 Swift，安装 Apple 命令行工具即可，无需完整 Xcode。如未安装 Chrome，首次渲染会额外下载项目专用 Chromium。
 
