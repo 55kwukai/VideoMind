@@ -39,9 +39,16 @@ VideoMind 是一套面向中文音视频的 Agent Skills。给出本地视频、
 
 首版需要搭载 Apple 芯片的 Mac 和 macOS 15 或更高版本，已在 Codex 验证。其他 Agent 需要能读取本地文件、执行命令并加载项目中的 `.agents/skills/`，兼容性尚未验证。
 
-用 Agent 打开整个仓库，把下面这段发给它。
+**让 Agent 安装**　直接把下面这段发给 Agent。
 
-> 请阅读仓库根目录的 INSTALL.md，帮我安装 VideoMind 的封面和总结功能。先检查环境、下载量和安装位置，等我确认后再安装并验证。Skill 和依赖只装在项目内，Python 解释器可由 uv 共享管理。
+> 请把 https://github.com/55kwukai/VideoMind 克隆到本地。如果已有本地仓库，请直接使用。阅读仓库根目录的 INSTALL.md，帮我安装封面和总结功能。先检查环境，告诉我下载量和安装位置，等我确认后再安装并验证。Skill 只装在项目内。
+
+**手动安装**　在终端进入想存放项目的目录，运行以下命令。没有 Git 也可以[下载 ZIP](https://github.com/55kwukai/VideoMind/archive/refs/heads/main.zip)，解压后在终端进入 `VideoMind-main` 目录，跳过下面两行。
+
+```sh
+git clone https://github.com/55kwukai/VideoMind.git
+cd VideoMind
+```
 
 首次下载约 1.5 GiB 模型，另需依赖和临时空间。自动选帧和人像抠图需要 Swift，安装 Apple 命令行工具即可，无需完整 Xcode。如未安装 Chrome，首次渲染会额外下载项目专用 Chromium。
 

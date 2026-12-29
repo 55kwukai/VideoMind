@@ -1,6 +1,17 @@
 # 安装 VideoMind
 
-在 Agent 中打开完整仓库。下文以已验证的 Codex 为例。两个 Skill 共用根目录的脚本和依赖，只复制单个 SKILL.md 无法运行。
+## 获取项目
+
+已有本地仓库可跳过下载。首次安装可以请 Agent 将 https://github.com/55kwukai/VideoMind 克隆到本地，或在终端进入想存放项目的目录后执行以下命令。
+
+```sh
+git clone https://github.com/55kwukai/VideoMind.git
+cd VideoMind
+```
+
+没有 Git 也可以[下载 ZIP](https://github.com/55kwukai/VideoMind/archive/refs/heads/main.zip)，解压后进入 `VideoMind-main` 目录。
+
+使用 Agent 时，请打开包含 `setup.sh` 的项目根目录。下文以已验证的 Codex 为例。两个 Skill 共用根目录的脚本和依赖，只复制单个 SKILL.md 无法运行。
 
 ## 给安装 Agent 的步骤
 
