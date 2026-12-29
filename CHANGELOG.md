@@ -1,6 +1,6 @@
 # 版本记录
 
-## 0.1.0 Beta（候选，尚未发布）
+## 0.1.0 Beta（首次公开）
 
 - 在 Apple Silicon Mac 的 Codex 项目内使用 video-cover 和 media-summary，共享中文转写稿。
 - 封面支持动态选帧、按表现形式保存偏好、九种预设和 HTML/CSS 渲染。
