@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101315}
+main{position:absolute;left:50%;top:50%;width:1080px;height:1920px;overflow:hidden;color:white;font:700 78px/1.15 "PingFang SC",sans-serif;--accent:#eedfc8}
+@media(aspect-ratio:3/4){main{height:1440px}}
+img{width:100%;height:100%;object-fit:cover;display:block}
+main:after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.72),transparent 36%)}
+.upper-light:after,.upper-dark:after{transform:rotate(180deg)}
+.upper-dark,.lower-dark{color:#11232d}
+.upper-dark:after,.lower-dark:after{background:linear-gradient(to top,#ffffffe0,transparent 35%)}
+section{position:absolute;z-index:1;left:72px;bottom:88px}
+.upper-light section,.upper-dark section{bottom:auto;top:75px}
+h1,strong{display:block;width:max-content;white-space:nowrap;font:inherit;margin:0}
+small{display:block;margin:0 0 14px;font:600 32px "PingFang SC";letter-spacing:3px}
+small:empty{display:none}
+.lecture img{height:80%;object-position:center top}
+.lecture:after{background:linear-gradient(transparent 45%,#101315 80%)}
+.lecture section{font:900 129px/1.2 "Songti SC",serif}
+.lecture strong,.lecture small{color:var(--accent)}
+.lecture small{border-left:5px solid;padding-left:17px;margin-bottom:22px}
+.focus-light{background:#f6f5ef;color:#172439;--highlight:#2455bc}
+.focus-dark{background:#101922;--highlight:#f4d29e}
+:is(.focus-light,.focus-dark) img{height:var(--height,75%);object-position:var(--focus,50%) top}
+:is(.focus-light,.focus-dark):after{display:none}
+:is(.focus-light,.focus-dark) section{background:inherit;left:0;width:100%;padding-left:72px;bottom:0;top:var(--photo-end,75%);display:flex;flex-direction:column;justify-content:center;font:800 84px/1.18 "PingFang SC",sans-serif}
+:is(.focus-light,.focus-dark) strong{color:var(--highlight)}
+.original img{object-fit:contain}
+.original section,.original:after{display:none}
+</style>
+<main class="$style">$photo<section><small>$creator</small><h1>$top</h1><strong>$bottom</strong></section></main>
+<script>
+const img=document.querySelector('img')
+img.decode().then(()=>{
+ document.querySelector("main").style.setProperty("--photo-end",img.style.getPropertyValue("--end"))
+ const c=document.createElement('canvas'),ctx=c.getContext('2d')
+ c.width=c.height=6
+ ctx.drawImage(img,0,0,6,6)
+ const rgb=Array.from(ctx.getImageData(1,4,1,1).data.slice(0,3),v=>Math.round(144+.43*v))
+ document.querySelector('main').style.setProperty('--accent','rgb('+rgb.join(',')+')')
+})
+</script>

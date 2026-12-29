@@ -1,0 +1,14 @@
+.venv/
+.cache/
+tools/
+__pycache__/
+.DS_Store
+videomind.local.json
+
+/VideoMind发布素材
+.env
+.env.*
+*.pyc
+/dist/
+/.local-archive/
+/.agents/skills/douyin-cover/

@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>封面选片</title>
+<style>
+body{max-width:1120px;margin:5vw auto;padding:0 5%;font:16px/1.55 "PingFang SC",sans-serif;background:#f4f4f1;color:#182226}
+h1{font-size:clamp(28px,5vw,54px);letter-spacing:-.06em;margin:0}h2{font-size:20px}
+section{border-top:1px solid #bbb;margin:32px 0;padding-top:16px}
+a{color:#13675e;text-underline-offset:4px}button{border-radius:24px;padding:8px 18px;background:white;border:1px solid #c9cfcd;cursor:pointer}
+button.active{background:#143f36;color:white}
+div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:24px}
+img{width:100%;display:block;object-fit:cover;aspect-ratio:var(--crop,auto);border-radius:7px;margin-bottom:10px}
+figure{margin:0}small{color:#55716e}p{overflow-wrap:anywhere}
+</style>
+<small>DOUYIN COVER &nbsp; / &nbsp; $batch</small><h1>封面选片</h1>
+<p>点击图片查看原图。裁切预览仅用于检查居中构图。</p>
+<button class="active">原图</button> <button>3 / 4</button> <button>1 / 1</button>
+$body
+<script>
+for(const btn of document.querySelectorAll('button'))btn.onclick=()=>{
+ document.querySelector('.active').classList.remove('active')
+ btn.classList.add('active')
+ document.body.style.setProperty('--crop',btn.innerText==='原图'?'auto':btn.innerText)
+}
+</script></html>

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101115;color:#fff;font-family:"PingFang SC",sans-serif}
+main{width:1080px;height:1920px;position:absolute;left:50%;top:50%;overflow:hidden;background:radial-gradient(ellipse 660px 720px at 52% 39%,#515b34,#262c24 60%,#101115)}
+.grid{position:absolute;inset:0;background:linear-gradient(90deg,#cbffc817 1.6px,transparent 1.6px),linear-gradient(#cbffc817 1.6px,transparent 1.6px);background-size:80px 80px;background-position:center;mask-image:linear-gradient(transparent,#000 25%,#000 59%,transparent 84%)}
+header,footer{position:absolute;left:74px;right:74px;display:flex;align-items:center;justify-content:space-between}
+header{top:76px;font:700 28px Arial;letter-spacing:4px}
+b{font:900 48px "PingFang SC";letter-spacing:-1.5px;background:#caff34;color:#101115;transform:skew(-9deg);padding:3px 22px;-webkit-text-stroke:1.4px}
+img{width:980px;position:absolute;top:-10px;left:50px;filter:drop-shadow(-3px 0 3px #daff7470) drop-shadow(2px -5px 23px #cbff3938);mask-image:linear-gradient(black 79%,transparent 96%),linear-gradient(to right,transparent,black 9%,black 91%,transparent);mask-composite:intersect}
+.shade{position:absolute;inset:0;background:linear-gradient(transparent 50%,#10111550 56%,#101115 71%)}
+section{position:absolute;left:102px;top:1048px;transform:rotate(-4deg) skewX(-6deg);font-weight:900;line-height:1.12;letter-spacing:-6px;-webkit-text-stroke:5px}
+h1{font:inherit;font-size:141px;word-spacing:12px;margin:0 0 20px;text-shadow:0 7px 15px #0008}
+strong{display:block;width:max-content;background:#caff34;color:#101115;font-size:172px;line-height:1.22;padding:0 3px 7px 24px;font-weight:900;letter-spacing:-10px}
+footer{bottom:124px;font:600 34px "PingFang SC";letter-spacing:3px;border-top:2px solid #ffffff44;padding-top:32px}
+i{width:125px;height:27px;background:repeating-linear-gradient(115deg,#caff34 0 13px,transparent 13px 22px)}
+h1,strong,footer span,header span{flex:none;width:max-content;white-space:nowrap}
+@media (aspect-ratio:3/4){
+main{height:1440px}
+header{top:60px}footer{bottom:65px;padding-top:24px}
+img{width:750px;left:165px;top:12px}
+section{top:800px}
+}
+b:empty{visibility:hidden}</style>
+<main><div class="grid"></div><img src="$photo"><div class="shade"></div>
+<header><b>$creator</b><span>$series</span></header>
+<section><h1>$top</h1><strong>$bottom</strong></section>
+<footer><span>$subtitle</span><i></i></footer></main>

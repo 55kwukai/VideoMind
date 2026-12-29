@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+here="$(cd "$(dirname "$0")" && pwd -P)"
+root="$here"
+while [ ! -f "$root/pyproject.toml" ] && [ "$root" != / ]; do root="$(dirname "$root")"; done
+export HF_HOME="$root/.cache/models/hf" HF_HUB_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH="$root/.cache/playwright"
+export XDG_CACHE_HOME="$root/.cache" NUMBA_CACHE_DIR="$root/.cache/numba" PYTHONNOUSERSITE=1
+export PYTHONPATH="$root/media"
+exec "$root/.venv/bin/python" -B "$here/main.py" "$@"
