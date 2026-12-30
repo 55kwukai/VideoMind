@@ -51,6 +51,8 @@ def deliver(folder, name, files):
             if not p.exists():
                 with p.open('xb') as f:
                     f.write(body)
+                if p.read_bytes() != body:
+                    raise OSError("导出文件校验失败")
         return paths
 
 
@@ -63,10 +65,14 @@ def export_summary(rows, markdown):
                    {'.md': markdown.encode()})[0]
 
 
-def export_transcripts(data, row):
+def export_transcripts(data, row, kind):
     text = Path(row['text'])
-    return deliver(output_root(data)/'Transcripts', stem(row),
-                   {'.txt': text.read_bytes(), '.srt': (text.parent/'原稿.srt').read_bytes()})
+    files = {}
+    if kind in ('txt','both'):
+        files['.txt'] = text.read_bytes()
+    if kind in ('srt','both'):
+        files['.srt'] = (text.parent/'原稿.srt').read_bytes()
+    return deliver(output_root(data)/'Transcripts', stem(row), files)
 
 
 def export_covers(data, row, amount):

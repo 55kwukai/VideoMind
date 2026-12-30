@@ -2,11 +2,13 @@ import argparse
 import json
 import os
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import source
+from task_cache import task
 from delivery import data_root, export_transcripts, export_covers
 from source import ROOT, digest
 
@@ -49,7 +51,8 @@ def scan(args, audio=False):
     for i,row in enumerate(items,1):
         row['status'] = '待处理'
         print(i,row['id'],date(row)[:10],row['title'])
-    save(DATA/'batches'/f'{key}.json',dict(items=items,failures=failures))
+    with task(DATA):
+        save(DATA/'batches'/f'{key}.json',dict(items=items,failures=failures,cache=1))
     print('batch',key,'failures',len(failures))
     if not items:
         raise SystemExit(1)
@@ -95,6 +98,10 @@ def transcribe(video, work, model):
     save(work/'transcription.json',dict(kind='语音转写稿',model=model.name))
 
 def process(args, after_transcription=None, preview=None):
+    with task(DATA,args.batch):
+        _process(args, after_transcription, preview)
+
+def _process(args, after_transcription, preview):
     if args.file and len(args.only or []) != 1:
         raise SystemExit('--file requires --only N')
     path = DATA/'batches'/f'{args.batch}.json'
@@ -103,10 +110,14 @@ def process(args, after_transcription=None, preview=None):
         if args.only and n not in args.only:
             continue
         work = DATA/'works'/r['id']
-        r.pop('exports',None)
+        r.pop('completed_at',None)
+        r['exports'] = []
         stage = '归档'
         try:
-            work.mkdir(parents=True,exist_ok=True)
+            if not work.exists():
+                work.mkdir(parents=True)
+                if batch.get('cache') == 1:
+                    (work/'.videomind-cache').touch()
             stage = '下载或导入'
             media = source.acquire(r,work,args.file)
             is_audio = media.suffix.lower() in AUDIO
@@ -117,20 +128,24 @@ def process(args, after_transcription=None, preview=None):
             if not text.exists():
                 text = work/'原稿.txt'
             current = digest(text)
-            stale = r.get('version') and current != r.get('sha256')
+            stale = r.get('version') and (current != r.get('sha256') or
+                                          not (Path(r['version'])/'titles.json').is_file())
             if stale or args.action == 'render':
                 r.pop('version',None)
             r.update(text=str(text),sha256=current,status='已转写')
             if stale and after_transcription:
                 r['status'] = '文稿有更新，待拟标题'
-            stage = '导出文稿'
-            r['exports'] = [str(p) for p in export_transcripts(DATA,r)]
+            if getattr(args,'export',None):
+                stage = '导出文稿'
+                r['exports'] = [str(p) for p in export_transcripts(DATA,r,args.export)]
             if after_transcription:
                 stage = '封面处理'
                 after_transcription(work,r,args)
                 if args.action == 'render':
                     stage = '导出封面'
                     r['exports'].extend(str(p) for p in export_covers(DATA,r,args.count))
+            if r['exports']:
+                r['completed_at'] = time.time()
         except Exception as exc:
             reason = str(exc) if type(exc) is ValueError else type(exc).__name__
             r['status'] = f'{stage}失败 · {reason[:100]}'
@@ -154,6 +169,7 @@ def common_parser():
     s.add_argument('--exclude',nargs='+',default=[])
     run = sub.add_parser('run')
     batch_options(run)
+    run.add_argument('--export',choices=('txt','srt','both'),help='按需导出转写稿、字幕或两者')
     return parser, sub
 
 def batch_options(p):

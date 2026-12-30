@@ -107,6 +107,18 @@ class Flow(unittest.TestCase):
                 portrait(self.data,video,SimpleNamespace(photo=None,frame=None))
         self.assertFalse(list(self.data.rglob('selection.json')))
 
+    def test_experiment_disables_session_changes(self):
+        with patch.dict(os.environ,VIDEOMIND_TEST_DIR=str(self.data)), patch.object(cover_cli,'login') as login, \
+             patch.object(cover_cli,'ROOT',self.data):
+            cookie = self.data/'.cache/douyin-auth/cookies.json'
+            cookie.parent.mkdir(parents=True)
+            cookie.write_text('{}')
+            for action in ['login','logout']:
+                with patch.object(sys,'argv',['cover',action]), self.assertRaises(SystemExit):
+                    cover_cli.main()
+            login.assert_not_called()
+            self.assertTrue(cookie.exists())
+
     def test_cover_defaults(self):
         for options,style,count in [([], 'D', 1), (['--style','b'], 'B', 1),
                                     (['--style','A','--count','2'], 'A', 2)]:

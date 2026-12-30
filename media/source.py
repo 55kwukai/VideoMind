@@ -89,16 +89,19 @@ def resolve(src, extensions):
 
 def acquire(r, work, replacement=None):
     remote = r['source'].startswith('https://')
-    video = work/('original.mp4' if remote else 'original'+Path(r['source']).suffix.lower())
+    if not remote:
+        local = Path(replacement or r['source']).resolve()
+        if r['id'] != 'local-'+digest(local)[:24]:
+            raise ValueError('文件已改变，请重新扫描')
+        return local
+    video = work/'original.mp4'
     if not video.exists():
         tmp = video.with_suffix('.partial')
-        if replacement or not remote:
-            shutil.copyfile(replacement or r['source'],tmp)
-            if not remote and not r['id'].endswith(digest(tmp)[:24]):
-                raise ValueError('文件已改变，请重新扫描')
+        if replacement:
+            shutil.copyfile(replacement,tmp)
         else:
             download(r['id'],tmp)
-        if remote and not replacement:
+        if not replacement:
             with tmp.open('rb') as stream:
                 if b'ftyp' not in stream.read(64):
                     raise ValueError('无效视频，请本地导入')

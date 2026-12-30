@@ -62,10 +62,12 @@ cd VideoMind
 | 你可以直接说 | 结果 |
 | --- | --- |
 | $video-cover 给 ~/Movies/本周素材 里的视频各做一张封面 | 默认 1080 × 1440 PNG |
-| $media-summary 只转写 ~/Music/采访.m4a，不做总结 | TXT 原稿和 SRT 字幕 |
+| $media-summary 只转写 ~/Music/采访.m4a，不做总结 | TXT 原稿 |
 | $media-summary 比较这两段访谈，保留分歧和时间点 | Markdown 笔记，支持[五种提示词](.agents/skills/media-summary/prompts/) |
 
-成品默认在 `~/Documents/VideoMind/`。本地文件无需登录，也支持可访问的附件路径和获授权的抖音分享链接。其他平台请先提供本地文件。
+成品默认在 `~/Documents/VideoMind/`。做封面只导出 PNG，写笔记只导出 Markdown。需要转写稿或字幕时直接告诉 Agent。已完成任务的缓存可复用 24 小时，之后在下次处理时清理。
+
+本地文件无需登录，也支持可访问的附件路径和获授权的抖音分享链接。其他平台请先提供本地文件。
 
 **数据边界**　转写、选帧和 HTML/CSS 渲染在本机执行，不调用生图模型。拟题和总结会把所需文稿交给当前 Agent，可能产生模型费用。无有效语音时请补充文案。人名、数字和自动裁切建议发布前复核。
 

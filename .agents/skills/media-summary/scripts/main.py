@@ -2,14 +2,18 @@ import hashlib
 import json
 import re
 import sys
+import time
+from task_cache import task
 from datetime import datetime
 
 from delivery import export_summary
 
-from engine import DATA, digest, common_parser, process, read, scan
+from engine import DATA, digest, common_parser, process, read, scan, save as save_json
 
 def store_summary(batch, only, markdown, author=None, tags=None):
-    items = read(DATA/'batches'/f'{batch}.json')['items']
+    record = DATA/'batches'/f'{batch}.json'
+    state = read(record)
+    items = state['items']
     indexes = only or list(range(1,len(items)+1))
     if not markdown.strip() or not indexes:
         raise SystemExit('缺少摘要或素材')
@@ -50,7 +54,11 @@ def store_summary(batch, only, markdown, author=None, tags=None):
     if not path.exists():
         with path.open('x',encoding='utf-8') as out:
             out.write(body)
-    print('export:',export_summary(selected,public))
+    output = export_summary(selected,public)
+    for row in selected:
+        row['completed_at'] = time.time()
+    save_json(record,state)
+    print('export:',output)
     print(path)
 
 def main():
@@ -70,7 +78,9 @@ def main():
     elif args.action == 'run':
         process(args)
     else:
-        store_summary(args.batch,args.only,sys.stdin.read(),args.author,args.tag)
+        markdown = sys.stdin.read()
+        with task(DATA,args.batch):
+            store_summary(args.batch,args.only,markdown,args.author,args.tag)
 
 if __name__ == '__main__':
     main()

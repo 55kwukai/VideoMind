@@ -68,6 +68,9 @@ def main():
     source.add_argument('--frame',type=float)
     p.add_argument('--count',type=int,default=1,help='每条视频的封面数，默认 1')
     args = parser.parse_args()
+    testing = bool(os.getenv('VIDEOMIND_TEST_DIR'))
+    if testing and args.action in ('login','logout'):
+        parser.error('隔离测试不允许更改项目登录状态')
     if args.action == 'login' and not (ROOT/'tools/dl-env/bin/python').is_file():
         parser.error('抖音主页登录需要运行 ./setup.sh --all')
     if args.action == 'check':
@@ -114,7 +117,7 @@ def main():
         (ROOT/'.cache/douyin-auth/cookies.json').unlink(missing_ok=True)
         print('已清除本项目保存的抖音凭证。')
     elif args.action == 'scan':
-        os.environ['DOUYIN_COVER_SESSION'] = '1'
+        os.environ['DOUYIN_COVER_SESSION'] = '0' if testing else '1'
         scan(args,audio=args.audio)
     else:
         process(args,cover_step,preview)

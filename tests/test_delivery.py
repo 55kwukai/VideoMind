@@ -69,7 +69,12 @@ class Delivery(unittest.TestCase):
             row.update(version=str(work), status='已生成')
         args = SimpleNamespace(action='render', batch='demo', file=None, only=None, model=self.data, count=1)
         engine.process(args, render)
-        txt,srt,png = map(Path,engine.read(batch)['items'][0]['exports'])
+        png, = map(Path,engine.read(batch)['items'][0]['exports'])
+        self.assertFalse((self.data/'Exports/Transcripts').exists())
+        args.action = 'run'
+        args.export = 'both'
+        engine.process(args)
+        txt,srt = map(Path,engine.read(batch)['items'][0]['exports'])
         self.assertEqual(png.name, '2026-12-01 标题.png')
         self.assertEqual(png.read_bytes(), b'png')
         txt.write_text('用户编辑')

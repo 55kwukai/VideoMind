@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.1.0 Beta 2
+
+- 封面默认只导出 PNG，笔记默认只导出 Markdown。命令行用户请留意，`run` 默认不再导出 TXT 和 SRT。需要原来的两份文件时使用 `run 批次号 --export both`，也可以单选 `txt` 或 `srt`。
+- 本地素材直接读取。已交付任务保留 24 小时缓存，下次处理时清理到期数据。保留用户原件、成品、人工修订和旧版归档。
+- 新增[隔离测试入口和回归用例](tests/README.md)，便于比较模板和选帧效果。
+
 ## 0.1.0 Beta（首次公开）
 
 - 在 Apple Silicon Mac 的 Codex 项目内使用 video-cover 和 media-summary，共享中文转写稿。

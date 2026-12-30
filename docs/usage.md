@@ -8,7 +8,7 @@
 
 **总结**　可选通用、深度学习、访谈、会议和多来源综合。可直接修改对应的 Markdown 提示词。重要观点要求对照字幕核实时间，无法核实会省略。转写可能误听人名、数字和同音字，分享前请复核。
 
-**交付**　默认在 `~/Documents/VideoMind/` 下，按日期和标题保存到 `Covers/`、`Summaries/`、`Transcripts/`。线上取发布日期，本地取修改日期。多来源用首条素材日期与汇总标题。内容相同复用，同名不同内容追加编号。改导出文件不会改写内部文稿。
+**交付**　默认在 `~/Documents/VideoMind/` 下，按日期和标题保存。封面导出到 `Covers/`，笔记导出到 `Summaries/`。只有明确要求转写稿或字幕才会写入 `Transcripts/`。线上取发布日期，本地取修改日期。多来源用首条素材日期与汇总标题。内容相同复用，同名不同内容追加编号。改导出文件不会改写内部文稿。
 
 ## 个人配置与数据
 
@@ -16,7 +16,9 @@
 
 内部数据默认在 `~/Movies/VideoMind`，已有 `~/Movies/douyin-cover` 时继续沿用。可设 VIDEOMIND_DATA（兼容 DOUYIN_DATA），此时成品默认在其 Exports 下。VIDEOMIND_OUTPUT 始终优先，可指向知识库。请使用绝对路径，避开项目运行目录。
 
-- works/ 下保留原片副本、原稿、字幕、人像、版本和私有摘要，会额外占用磁盘。修改文稿请另存为作品目录下的 修订.txt，重新 run 后再拟题或总结。原稿.srt 仍对应原转写。
+- 本地素材直接读取，处理和改版时请保留原文件。远程下载、转写、选帧、人像和历史版本临时存入 `works/`。修改文稿请另存为作品目录下的 `修订.txt`，重新 run 后再拟题或总结。原稿.srt 仍对应原转写。
+- 成功导出后可复用缓存 24 小时。下次 scan、run、render 或 save 时检查到期项目，无后台任务。批次过期后重新扫描并处理。多条任务按作品清理，未完成的批次保留记录。同一素材仍被其他未完成任务使用时暂缓清理。
+- 只自动清理新版创建的已完成任务缓存。未交付、失败、旧版归档、人工修订、用户原件和导出成品均保留。不要在缓存内直接修改自动生成的文件，长期需要的内容请单独导出。
 - batches/ 是任务记录，previews/ 是含本机路径的封面预览。分享时选成品，先核查隐私。不要公开整个工作目录。
 - 扫描抖音主页需要 --all。仅封面入口会用项目登录态，执行 `"$C" login` 后本人在独立浏览器窗口扫码，`"$C" logout` 删除本地凭证。凭证明文位于 .cache/douyin-auth/cookies.json，权限 0600。登录不保证列表完整。不会发布作品。
 
@@ -31,7 +33,8 @@ C=.agents/skills/video-cover/scripts/cover
 
 ```sh
 "$S" scan "$HOME/Music/访谈.m4a"
-"$S" run 批次号
+"$S" run 批次号  # 总结前准备文稿，不额外导出
+# 单独交付文稿或字幕时，在 run 后加 --export txt、--export srt 或 --export both
 "$S" save 批次号 --only 1 < 单篇.md  # 仅归档已写好的内容
 "$C" scan "$HOME/Movies/素材" --audio
 "$C" run 批次号 --only 1
@@ -41,7 +44,7 @@ C=.agents/skills/video-cover/scripts/cover
 
 scan 支持 --since、--until、--limit、--exclude。失败项可用 --only 重试，已识别的远程作品可用 --only N --file 本地文件 补录。改样式可直接 render。[标题规范](../.agents/skills/video-cover/references/titles.md) · [完整封面流程](../.agents/skills/video-cover/SKILL.md) · [总结流程](../.agents/skills/media-summary/SKILL.md)。
 
-主环境由 uv.lock 锁定，FFmpeg 来自 imageio-ffmpeg。模型在 .cache/models/turbo，model.py 校验固定提交的文件摘要。run 可传 --model 指定本地 MLX 模型。可选的 jiji262/douyin-downloader 固定源码提交和归档摘要，tools/dl-env 由 downloader.lock 隔离。测试运行 `.venv/bin/python -B -m unittest discover -s tests -v`，完整测试需要 --all。
+主环境由 uv.lock 锁定，FFmpeg 来自 imageio-ffmpeg。模型在 .cache/models/turbo，model.py 校验固定提交的文件摘要。run 可传 --model 指定本地 MLX 模型。可选的 jiji262/douyin-downloader 固定源码提交和归档摘要，tools/dl-env 由 downloader.lock 隔离。[隔离测试](../tests/README.md)运行 `./tests/experiment.sh .venv/bin/python -B -m unittest discover -s tests -v`，完整测试需要 --all。
 
 停用单个 Skill 时移走对应的 .agents/skills 子目录，如有旧 douyin-cover 入口也同时移走，重开会话。保留共享 media/ 与环境。卸载全部时先停止任务并登出，再移走项目的 .venv、tools、.cache 和两个 Skill 及旧入口。保留个人配置、内部数据和成品。无需清理全局缓存。
 

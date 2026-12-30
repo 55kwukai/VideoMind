@@ -302,13 +302,13 @@ def preview(data,key,batch):
     for n,r in enumerate(batch['items'],1):
         src = r['source'] if r['source'].startswith('https://') else Path(r['source']).as_uri()
         parts.append(f'<section><small>{n:02} · {esc(r["status"])}</small><h2><a href="{esc(src)}">{esc(r["title"])}</a></h2>')
-        if 'text' in r:
+        if 'text' in r and Path(r['text']).is_file():
             text = Path(r['text'])
             parts.append(f'<p><a href="{text.as_uri()}">语音转写稿 · {text.name}</a>　<a href="{(text.parent/"原稿.srt").as_uri()}">原稿 SRT</a></p>')
             revised = text.parent/'校订.srt'
             if revised.exists():
                 parts.append(f'<p><a href="{revised.as_uri()}">校订 SRT</a></p>')
-        if 'version' in r:
+        if 'version' in r and (Path(r['version'])/'titles.json').is_file():
             folder = Path(r['version'])
             version = json.loads((folder/'titles.json').read_text())
             if version.get('portrait'):
