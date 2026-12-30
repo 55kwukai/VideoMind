@@ -132,4 +132,32 @@ class Experiment(unittest.TestCase):
             self.assertEqual(run.parent,root/'.cache/experiments')
             self.assertEqual(config.read_text(),'{}')
             (run/'preferences.json').unlink()
+            (run/'.videomind-experiment').unlink()
             run.rmdir()
+
+    def test_expire_only_inactive_marked_runs(self):
+        import fcntl
+        from experiment import expire_runs, MARKER
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old, active, fresh, legacy, outside = [root/name for name in
+                ('run.11111111','run.22222222','run.33333333','run.44444444','outside')]
+            for path in (old, active, fresh, legacy, outside):
+                path.mkdir()
+                if path != legacy:
+                    (path/MARKER).touch()
+                    if path != fresh:
+                        os.utime(path/MARKER, (1,1))
+            (root/'run.55555555').symlink_to(outside)
+            (old/'outputs').symlink_to(outside)
+            (outside/'source.mp4').touch()
+            with (active/MARKER).open('rb') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                expire_runs(root)
+                self.assertTrue(active.exists())
+            self.assertFalse(old.exists())
+            self.assertTrue(fresh.exists())
+            self.assertTrue(legacy.exists())
+            self.assertTrue((outside/'source.mp4').exists())
+            expire_runs(root)
+            self.assertFalse(active.exists())
