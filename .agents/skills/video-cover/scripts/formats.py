@@ -19,11 +19,14 @@ def detect(video, observations=None, frame=None):
     cmd = ['swift','-suppress-warnings','-module-cache-path',ROOT/'.cache/swift',
            Path(__file__).with_name('probe.swift'),video]
     if frame is not None:
-        cmd.append(str(frame))
+        cmd.extend(map(str,frame if isinstance(frame,list) else [frame]))
     try:
         samples = [json.loads(line) for line in subprocess.check_output(cmd,text=True,timeout=90).splitlines()]
     except (OSError,subprocess.SubprocessError,json.JSONDecodeError):
         samples = []
+    # Scalar timestamps are explicit --frame requests. Lists are automatic finalists.
+    if frame is None or isinstance(frame,list):
+        samples = [s for s in samples if not s.get('endCard')]
     if not samples:
         raise ValueError('画面检测失败，请检查 Swift、时间点或指定 --mode 和 --style')
     if observations is not None:

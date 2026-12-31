@@ -9,6 +9,7 @@ from string import Template
 
 from cover_browser import cover_browser
 from source import ROOT
+from selection import candidates
 from formats import DEFAULTS, detect, composition
 from copy import copy
 
@@ -62,6 +63,10 @@ def choose(args,video):
             selected,mode,style = composition(samples,kind)
             args.frame = selected['seconds']
             args.observation = selected
+            # A turn or an occlusion can hide the only face in the layout sample.
+            if not selected['face']:
+                singles = sum(s['face'] > 0 and s['tag'] != 'multi' for s in samples)
+                args.missed_face = singles*3 >= len(samples)*2
             return kind,mode,style
         mode,style = DEFAULTS[kind]
         if kind=='talking-head' and kind+'.style' not in pref:
@@ -213,6 +218,40 @@ def cover_page(page,template,card,photo,label,style,creator):
     if not ok:
         raise ValueError('文字溢出，请缩短标题或副标题')
 
+def refine(args,video,kind,mode,style):
+    """Keep layout fixed. If screening fails, leave the previous choice intact."""
+    original = getattr(args,'observation',None)
+    missed = getattr(args,'missed_face',False)
+    times = candidates(video,'talking-head' if missed else kind,mode,original)
+    if not times and original is not None:
+        return
+    checked = []
+    try:
+        detect(video,checked,times or None)
+    except ValueError:
+        if original is not None:
+            return
+        if not times:
+            raise
+        detect(video,checked)
+    if original is None:
+        args.frame = checked[0]['seconds']
+        return
+    for sample in checked:
+        if sample['tag'] != original['tag'] and not (missed and sample['tag']=='solo'):
+            continue
+        # The portrait template only sees the cutout, never its background.
+        if mode == 'scene' and composition([sample],kind)[1:] != (mode,style):
+            continue
+        if sample['clipped'] and not original['clipped']:
+            continue
+        if sample['lines'] > original['lines']+2:
+            continue
+        args.frame = sample['seconds']
+        args.observation = sample
+        return
+
+
 def render(work,row,args):
     raw = (work/'titles.json').read_bytes()
     data = json.loads(raw)
@@ -232,22 +271,32 @@ def render(work,row,args):
         template = (ASSETS/'cover.html').read_text()
     else:
         args = copy(args)
+        automatic = args.frame is None and not args.photo
         kind,mode,style = choose(args,row.get('video'))
+        previous = copy(args)
+        if automatic and mode in ('scene','portrait') and row.get('video'):
+            refine(args,row['video'],kind,mode,style)
+        if mode == 'portrait':
+            attempts = [args,previous] if args.frame != previous.frame else [args]
+            for attempt in attempts:
+                try:
+                    selected = portrait(work,row.get('video'),attempt)
+                except ValueError:
+                    if attempt is not attempts[-1]:
+                        continue
+                    if not hasattr(attempt,'observation'):
+                        raise
+                    mode,style = 'scene','paper'
+                args = attempt
+                break
         if hasattr(args,'observation'):
             data['observation'] = args.observation
-            if mode=='portrait':
-                try:
-                    selected = portrait(work,row['video'],args)
-                except ValueError:
-                    mode,style = 'scene','paper'
             if style=='original' and len(cards)>1:
                 style = 'paper'
         data['format'] = kind
         print(row['id'],kind,mode,style,flush=True)
         data.update(mode=mode,style=style,creator=args.creator)
         if mode == 'portrait':
-            if not hasattr(args,'observation'):
-                selected = portrait(work,row.get('video'),args)
             photo = 'data:image/png;base64,'+base64.b64encode((selected/'cutout.png').read_bytes()).decode()
             template = (ASSETS/('neon.html' if style == 'A' else 'portrait.html')).read_text()
             data['portrait'] = str(selected)

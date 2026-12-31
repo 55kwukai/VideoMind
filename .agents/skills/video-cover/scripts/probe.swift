@@ -9,10 +9,12 @@ grab.appliesPreferredTrackTransform = true
 grab.maximumSize = CGSize(width: 800, height: 800)
 grab.requestedTimeToleranceBefore = .zero
 grab.requestedTimeToleranceAfter = .zero
-let fixed = CommandLine.arguments.count > 2 ? Double(CommandLine.arguments[2]) : nil
-for i in 0..<(fixed == nil ? 18 : 1) {
+let diagnostics = CommandLine.arguments.contains("--scene-features")
+let stamps = CommandLine.arguments.count > 2
+    ? CommandLine.arguments.dropFirst(2).compactMap { Double($0) }
+    : (0..<18).map { seconds * (Double($0)+0.5)/18 }
+for stamp in stamps {
     autoreleasepool {
-        let stamp = fixed ?? seconds * (Double(i)+0.5)/18
         guard stamp >= 0 && stamp < seconds else { return }
         let time = CMTime(seconds: stamp, preferredTimescale: 600)
         guard let image = try? grab.copyCGImage(at: time, actualTime: nil) else { return }
@@ -64,12 +66,59 @@ for i in 0..<(fixed == nil ? 18 : 1) {
             return (heights.max()! - heights.min()!) / max(0.00001,dx*dx+dy*dy)
         }
         let eyes = max(openness(landmarks?.leftEye),openness(landmarks?.rightEye))
-        let record:[String:Any] = ["tag":tag,"seconds":stamp,"face":face,"ratio":Double(image.width)/Double(image.height),
+        var record:[String:Any] = ["tag":tag,"seconds":stamp,"face":face,"ratio":Double(image.width)/Double(image.height),
             "eyes":eyes,"chin":focus?.minY ?? 0,"sharp":sharp,"person":person?.height ?? 0,"focus":focus?.midX ?? 0.5,
             "large":large.count,"clipped":focus.map { $0.minY < 0.02 || $0.maxY > 0.99 } ?? false,
             "top":top,"bottom":bottom,"busy":side[1],"light":side[0],"lines":boxes.count,
             "upper":blocked(true),"lower":blocked(false),
             "headline":boxes.contains { $0.width>0.26 && $0.midY>0.72 && $0.height>0.027 }]
+        // Douyin closing cards share a navy gradient and a flat footer around
+        // the centred logo. Check both layouts without relying on OCR language.
+        if stamp >= seconds-5 {
+            let portrait = image.height > image.width
+            func navy(_ rows:Range<Int>, _ target:Int) -> Bool {
+                let margin = portrait ? 28 : 16
+                var matches=0
+                for y in rows {
+                    for x in 0..<96 where x < margin || x >= 96-margin {
+                        let i=4*(96*y+x)
+                        let blue=Int(pixels[i+2])-Int(pixels[i])
+                        if abs(luma(i)-target) <= 7 && (5...26).contains(blue) { matches += 1 }
+                    }
+                }
+                return matches*10 >= rows.count*2*margin*9
+            }
+            func bright(_ rows:Range<Int>) -> Bool {
+                rows.contains { y in (30..<66).contains { x in luma(4*(96*y+x)) > 75 } }
+            }
+            if navy(75..<96,16) && navy(13..<26,portrait ? 26 : 17) && bright(39..<68) && bright(78..<95) {
+                record["endCard"]=true
+            }
+        }
+        if diagnostics {
+            let bodies = (humans.results ?? []).map { $0.boundingBox }.filter { $0.height >= 0.28 }
+            let heads = (faces.results ?? []).map { $0.boundingBox }.filter { $0.height >= 0.065 }
+            // Include small people in wide shots and measure pale UI panels.
+            record["distant"] = (humans.results ?? []).filter { $0.boundingBox.height >= 0.10 }.count
+            let centerPixels = (24..<72).flatMap { y in (12..<84).map { x in 4*(96*y+x) } }
+            let white = centerPixels.filter { min(pixels[$0],pixels[$0+1],pixels[$0+2]) > 220 }
+            record["white"] = 100*white.count/centerPixels.count
+            record["heads"] = heads.count
+            record["head"] = heads.map { $0.height }.max() ?? 0
+            record["bodies"] = bodies.count
+            record["width"] = person?.width ?? 0
+            record["texts"] = text.count
+            record["middle"] = text.filter { $0.midY > 0.27 && $0.midY < 0.73 }.count
+            record["center"] = region(30..<66)[1]
+            let next = CMTime(seconds:min(seconds-0.01,stamp+0.16),preferredTimescale:600)
+            if let nearby = try? grab.copyCGImage(at:next,actualTime:nil) {
+                let indices = stride(from:0,to:96*96*4,by:16)
+                let before = indices.map(luma)
+                ctx.draw(nearby,in:CGRect(x:0,y:0,width:96,height:96))
+                let changes = zip(before,indices).filter { abs($0.0-luma($0.1)) > 24 }
+                record["motion"] = 100*changes.count/before.count
+            }
+        }
         if let data = try? JSONSerialization.data(withJSONObject:record) {
             print(String(decoding:data,as:UTF8.self))
         }
