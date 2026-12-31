@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import json
 from source import ROOT
+from runtime_trace import emit, enabled
 
 DEFAULTS = {
     'talking-head': ('portrait','purple-orbit'),
@@ -25,6 +26,12 @@ def detect(video, observations=None, frame=None):
     except (OSError,subprocess.SubprocessError,json.JSONDecodeError):
         samples = []
     # Scalar timestamps are explicit --frame requests. Lists are automatic finalists.
+    if enabled():
+        phase = 'initial' if frame is None else 'finalists' if isinstance(frame,list) else 'manual'
+        emit('frame.probe', phase=phase, samples=[
+            dict(seconds=s.get('seconds'), tag=s.get('tag'),
+                 rejected='end_card' if phase!='manual' and s.get('endCard') else None)
+            for s in samples])
     if frame is None or isinstance(frame,list):
         samples = [s for s in samples if not s.get('endCard')]
     if not samples:

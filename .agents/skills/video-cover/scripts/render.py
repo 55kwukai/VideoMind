@@ -9,6 +9,7 @@ from string import Template
 
 from cover_browser import cover_browser
 from source import ROOT
+from runtime_trace import emit, enabled, span
 from selection import candidates
 from formats import DEFAULTS, detect, composition
 from copy import copy
@@ -58,6 +59,7 @@ def choose(args,video):
         locked = any(kind+'.'+k in pref or (kind=='talking-head' and k in pref)
                      for k in ('mode','style'))
         if video and not manual and (args.adaptive or not locked):
+            emit('layout.policy', policy='adaptive', override=bool(locked))
             if not samples:
                 detect(video,samples,args.frame)
             selected,mode,style = composition(samples,kind)
@@ -68,6 +70,7 @@ def choose(args,video):
                 singles = sum(s['face'] > 0 and s['tag'] != 'multi' for s in samples)
                 args.missed_face = singles*3 >= len(samples)*2
             return kind,mode,style
+        emit('layout.policy', policy='manual' if manual else 'preference' if locked else 'default')
         mode,style = DEFAULTS[kind]
         if kind=='talking-head' and kind+'.style' not in pref:
             mode = pref.get('mode',mode)
@@ -83,6 +86,8 @@ def choose(args,video):
         if not args.explicit_style:
             local.style = PORTRAITS.get(style,style if style in POSTERS else style.upper())
             local.explicit_mode = True
+    else:
+        emit('layout.policy', policy='manual')
     return kind or 'manual', *layout(local,not video)
 
 def artwork(v):
@@ -110,6 +115,8 @@ def picture(args,video,scene=False):
                                    '-frames:v','1','-f','image2pipe','-vcodec','mjpeg','-'],stderr=subprocess.DEVNULL)
     if not data:
         raise ValueError('指定画面不可用')
+    emit('frame.selected', source='photo' if args.photo else 'video',
+         seconds=None if args.photo else seconds)
     position = ''
     if scene and hasattr(args,'observation') and args.observation['tag']=='solo':
         x = args.observation.get('focus',.5)
@@ -129,7 +136,9 @@ def portrait(work,video,args):
     info = source.stat()
     key = hashlib.sha256(script.read_bytes()+str((source,info.st_size,info.st_mtime_ns,mode)).encode()).hexdigest()[:16]
     folder = work/'portraits'/key
-    if not all((folder/name).exists() for name in ('selection.json','frame.png','cutout.png')):
+    cached = all((folder/name).exists() for name in ('selection.json','frame.png','cutout.png'))
+    emit('portrait.cache', hit=cached)
+    if not cached:
         folder.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             result = subprocess.run(['swift','-suppress-warnings','-module-cache-path',ROOT/'.cache/swift',
@@ -143,6 +152,13 @@ def portrait(work,video,args):
             meta = dict(mode=mode,source=str(source),seconds=float(result.stdout.strip()))
             (Path(tmp)/'selection.json').write_text(json.dumps(meta,ensure_ascii=False))
             (Path(tmp)/'selection.json').replace(folder/'selection.json')
+    if enabled():
+        try:
+            seconds = float(json.loads((folder/'selection.json').read_text())['seconds'])
+        except (OSError,ValueError,KeyError,TypeError,OverflowError):
+            seconds = None
+        emit('frame.selected', source='photo' if args.photo else 'video',
+             seconds=None if args.photo else seconds)
     return folder
 
 # Correct the aligned cutout before CSS scaling, shadows and text.
@@ -224,11 +240,13 @@ def refine(args,video,kind,mode,style):
     missed = getattr(args,'missed_face',False)
     times = candidates(video,'talking-head' if missed else kind,mode,original)
     if not times and original is not None:
+        emit('frame.fallback', reason='no_candidates')
         return
     checked = []
     try:
         detect(video,checked,times or None)
     except ValueError:
+        emit('frame.fallback', reason='probe_failed')
         if original is not None:
             return
         if not times:
@@ -239,17 +257,22 @@ def refine(args,video,kind,mode,style):
         return
     for sample in checked:
         if sample['tag'] != original['tag'] and not (missed and sample['tag']=='solo'):
+            emit('frame.reject', seconds=sample['seconds'], reason='subject')
             continue
         # The portrait template only sees the cutout, never its background.
         if mode == 'scene' and composition([sample],kind)[1:] != (mode,style):
+            emit('frame.reject', seconds=sample['seconds'], reason='layout')
             continue
         if sample['clipped'] and not original['clipped']:
+            emit('frame.reject', seconds=sample['seconds'], reason='clipped')
             continue
         if sample['lines'] > original['lines']+2:
+            emit('frame.reject', seconds=sample['seconds'], reason='text_density')
             continue
         args.frame = sample['seconds']
         args.observation = sample
         return
+    emit('frame.fallback', reason='layout_guard')
 
 
 def render(work,row,args):
@@ -266,27 +289,35 @@ def render(work,row,args):
         if not quote or quote not in text or not card['accent'] or card['accent'] not in card['title']:
             raise ValueError('依据原句或强调词不匹配')
     w,h = map(int,args.size.split('x'))
+    emit('title.validated', count=len(cards), width=w, height=h)
     if args.classic:
+        emit('layout.final', mode='classic', style='classic')
         photo = picture(args,row.get('video'))
         template = (ASSETS/'cover.html').read_text()
     else:
         args = copy(args)
         automatic = args.frame is None and not args.photo
         kind,mode,style = choose(args,row.get('video'))
+        emit('layout.initial', format=kind, mode=mode, style=style, seconds=args.frame,
+             automatic=automatic)
         previous = copy(args)
         if automatic and mode in ('scene','portrait') and row.get('video'):
-            refine(args,row['video'],kind,mode,style)
+            with span('frame.refine'):
+                refine(args,row['video'],kind,mode,style)
         if mode == 'portrait':
             attempts = [args,previous] if args.frame != previous.frame else [args]
             for attempt in attempts:
                 try:
-                    selected = portrait(work,row.get('video'),attempt)
+                    with span('portrait'):
+                        selected = portrait(work,row.get('video'),attempt)
                 except ValueError:
                     if attempt is not attempts[-1]:
+                        emit('frame.fallback', reason='portrait_retry')
                         continue
                     if not hasattr(attempt,'observation'):
                         raise
                     mode,style = 'scene','paper'
+                    emit('frame.fallback', reason='portrait_to_scene')
                 args = attempt
                 break
         if hasattr(args,'observation'):
@@ -294,6 +325,7 @@ def render(work,row,args):
             if style=='original' and len(cards)>1:
                 style = 'paper'
         data['format'] = kind
+        emit('layout.final', format=kind, mode=mode, style=style)
         print(row['id'],kind,mode,style,flush=True)
         data.update(mode=mode,style=style,creator=args.creator)
         if mode == 'portrait':
@@ -313,7 +345,9 @@ def render(work,row,args):
     folder = work/'versions'/key
     folder.mkdir(parents=True,exist_ok=True)
     if all((folder/f'{i}.png').exists() for i in range(1,len(cards)+1)) and (folder/'titles.json').exists():
+        emit('render.cache', hit=True)
         return folder
+    emit('render.cache', hit=False)
     with cover_browser() as browser:
         page = browser.new_page(viewport=dict(width=w,height=h))
         page.route('**/*',lambda route:route.abort())

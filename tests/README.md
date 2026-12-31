@@ -35,3 +35,20 @@ exit
 | 同一素材先制图再总结 | 复用转写，默认仅交付 PNG 和 Markdown，原文件不变 |
 
 每次记录样片代号、版本、通过项、失败原因和返工次数。不要把私人样片、文稿、凭证或未获发布许可的图片提交到 Git。更多检查见[发布清单](../docs/release-checklist.md)。
+
+## 可选运行记录 v1
+
+在上面的隔离子 Shell 中、执行 scan 前设置以下变量。每次独立任务使用新的文件和编号，同一任务的所有命令继承这两个变量。
+
+```sh
+export VIDEOMIND_TRACE="$VIDEOMIND_TEST_DIR/product.jsonl"
+export VIDEOMIND_RUN_ID="trial-001"
+```
+
+默认关闭。调用方提前创建父目录，提供专用文件的绝对路径，负责留存和删除。每行一个 JSON 对象，追加写入，新建文件权限 0600。写入失败不影响交付，缺失或不完整的记录应标为诊断信息不足。不要将普通命令输出视为脱敏记录。
+
+- 通用字段为 v=1、ts_ms（Unix 毫秒）、pid、run_id（1–128 个英文字母、数字、点、下划线或短横线，否则为 null）、event。允许增加字段和事件。batch 关联同一批次，item 为从 1 开始的素材序号。process 下有 skill 和 action。阶段成对出现 .start 和 .ok 或 .error，结束时带 elapsed_ms。错误只记录类型。
+- scan 给出数量和失败数。acquire、transcribe、transcript.cache、transcript.ready、transcript.export 记录导入、转写、复用、修订稿和导出。summary.save 覆盖保存阶段，summary.export.items 列出引用序号。item.error 标识单项失败。
+- cover.render 内的 title.validated 表示原句与强调词校验通过，不能证明标题质量。layout.policy、layout.initial、layout.final 记录决策方式和实际模板。frame.probe.samples 含时间、画面类别及片尾过滤结果。frame.rank.candidates 含秒数、分数、质量标记和入围状态，face_mismatch 列出人数不匹配的时间。frame.verify 和 frame.finalists 记录复核及质量筛除。frame.reject 和 frame.fallback 解释构图保护和回退。frame.selected 给出取图来源和时间，原景为请求时间，人像为 Swift 返回时间，纯文字无需取帧。
+- frame.cache 命中时直接复用 seconds 数组，跳过排序与复核。portrait.cache、render.cache 分别标记抠图和渲染复用。cover.export 表示导出步骤完成，仍需检查实际文件。重试可能产生多个同名事件。
+- 不写入原片路径、链接、登录信息、标题、转写正文或笔记。调用方从隔离工作目录和成品目录核对内容，另行采集 Agent 操作与用量。运行记录不负责打分。

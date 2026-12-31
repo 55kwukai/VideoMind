@@ -7,6 +7,7 @@ from task_cache import task
 from datetime import datetime
 
 from delivery import export_summary
+from runtime_trace import emit, span
 
 from engine import DATA, digest, common_parser, process, read, scan, save as save_json
 
@@ -58,6 +59,7 @@ def store_summary(batch, only, markdown, author=None, tags=None):
     for row in selected:
         row['completed_at'] = time.time()
     save_json(record,state)
+    emit('summary.export', items=indexes, heading=bool(heading))
     print('export:',output)
     print(path)
 
@@ -79,7 +81,7 @@ def main():
         process(args)
     else:
         markdown = sys.stdin.read()
-        with task(DATA,args.batch):
+        with span('summary.save', batch=args.batch), task(DATA,args.batch):
             store_summary(args.batch,args.only,markdown,args.author,args.tag)
 
 if __name__ == '__main__':

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import source
+from runtime_trace import emit, span
 from task_cache import task
 from delivery import data_root, export_transcripts, export_covers
 from source import ROOT, digest
@@ -54,6 +55,7 @@ def scan(args, audio=False):
     with task(DATA):
         save(DATA/'batches'/f'{key}.json',dict(items=items,failures=failures,cache=1))
     print('batch',key,'failures',len(failures))
+    emit('scan', batch=key, count=len(items), failures=len(failures))
     if not items:
         raise SystemExit(1)
 
@@ -70,7 +72,9 @@ def pcm(video):
 def transcribe(video, work, model):
     txt,srt = work/'原稿.txt',work/'原稿.srt'
     if txt.exists() and srt.exists():
+        emit('transcript.cache', hit=True)
         return
+    emit('transcript.cache', hit=False)
     import numpy as np
     audio = np.frombuffer(pcm(video),dtype='<i2').astype('float32')/32768
     if not len(audio) or np.max(np.abs(audio)) < .001:
@@ -98,7 +102,8 @@ def transcribe(video, work, model):
     save(work/'transcription.json',dict(kind='语音转写稿',model=model.name))
 
 def process(args, after_transcription=None, preview=None):
-    with task(DATA,args.batch):
+    with span('process', batch=args.batch, action=args.action,
+              skill='video-cover' if after_transcription else 'media-summary'), task(DATA,args.batch):
         _process(args, after_transcription, preview)
 
 def _process(args, after_transcription, preview):
@@ -119,15 +124,18 @@ def _process(args, after_transcription, preview):
                 if batch.get('cache') == 1:
                     (work/'.videomind-cache').touch()
             stage = '下载或导入'
-            media = source.acquire(r,work,args.file)
+            with span('acquire', item=n):
+                media = source.acquire(r,work,args.file)
             is_audio = media.suffix.lower() in AUDIO
             r['audio' if is_audio else 'video'] = str(media)
             stage = '转写'
-            transcribe(media,work,args.model.resolve())
+            with span('transcribe', item=n, audio_only=is_audio):
+                transcribe(media,work,args.model.resolve())
             text = work/'修订.txt'
             if not text.exists():
                 text = work/'原稿.txt'
             current = digest(text)
+            emit('transcript.ready', item=n, revised=text.name=='修订.txt')
             stale = r.get('version') and (current != r.get('sha256') or
                                           not (Path(r['version'])/'titles.json').is_file())
             if stale or args.action == 'render':
@@ -138,15 +146,19 @@ def _process(args, after_transcription, preview):
             if getattr(args,'export',None):
                 stage = '导出文稿'
                 r['exports'] = [str(p) for p in export_transcripts(DATA,r,args.export)]
+                emit('transcript.export', item=n, count=len(r['exports']))
             if after_transcription:
                 stage = '封面处理'
-                after_transcription(work,r,args)
+                with span('cover.'+args.action, item=n):
+                    after_transcription(work,r,args)
                 if args.action == 'render':
                     stage = '导出封面'
                     r['exports'].extend(str(p) for p in export_covers(DATA,r,args.count))
+                    emit('cover.export', item=n, count=args.count)
             if r['exports']:
                 r['completed_at'] = time.time()
         except Exception as exc:
+            emit('item.error', item=n, stage=stage, error=type(exc).__name__)
             reason = str(exc) if type(exc) is ValueError else type(exc).__name__
             r['status'] = f'{stage}失败 · {reason[:100]}'
         save(path,batch)

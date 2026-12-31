@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from statistics import median
 from source import ROOT
+from runtime_trace import emit, enabled
 
 
 def sample_times(duration):
@@ -105,15 +106,28 @@ def search(duration, read, count=None, baseline=None):
     if extra:
         pool.update((r['pts'],r) for r in read(sorted(extra),'preview'))
     ranked = rank(list(pool.values()),count)
+    if enabled():
+        emit('frame.rank', faces=count, candidates=[
+            dict(seconds=r['pts'], score=r['total'], flagged=r['bad'], shortlisted=i<5)
+            for i,r in enumerate(ranked)], face_mismatch=[
+            r['pts'] for r in pool.values() if len(r['faces'])!=count])
     # Compare full-resolution results against the same source's coarse distribution.
     final = read([r['seconds'] for r in ranked[:5]],'full')
     by_pts = {r['pts']:r for r in ranked}
     verified = [r for r in final if r['pts'] in by_pts and len(r['faces'])==count]
+    if enabled():
+        emit('frame.verify', unmatched=[r['pts'] for r in final
+             if r['pts'] not in by_pts or len(r['faces'])!=count])
     if not verified:
         return []
     ids = {r['pts'] for r in verified}
     combined = [r for r in ranked if r['pts'] not in ids]+verified
-    return [r['pts'] for r in rank(combined,count) if r['pts'] in ids and not r['bad']]
+    finalists = [r for r in rank(combined,count) if r['pts'] in ids]
+    if enabled():
+        emit('frame.finalists', candidates=[
+            dict(seconds=r['pts'], score=r['total'], rejected='quality' if r['bad'] else None)
+            for r in finalists])
+    return [r['pts'] for r in finalists if not r['bad']]
 
 
 def candidates(video, kind, mode, original):
@@ -144,9 +158,11 @@ def candidates(video, kind, mode, original):
             cached = json.loads(cache.read_text())
             if isinstance(cached,list) and 0<len(cached)<=5 and all(
                     isinstance(t,(float,int)) and 0<=t<duration for t in cached):
+                emit('frame.cache', hit=True, seconds=cached)
                 return cached
         except (OSError,ValueError):
             pass
+        emit('frame.cache', hit=False)
         result = search(duration,read,count,baseline)
         if result:
             try:
@@ -158,5 +174,6 @@ def candidates(video, kind, mode, original):
             except OSError:
                 pass
         return result
-    except (OSError,RuntimeError,subprocess.SubprocessError,ValueError,StopIteration):
+    except (OSError,RuntimeError,subprocess.SubprocessError,ValueError,StopIteration) as exc:
+        emit('frame.search_error', error=type(exc).__name__)
         return []

@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SKILLS = Path(__file__).resolve().parents[1]/'.agents/skills'
 SUMMARY = SKILLS/'media-summary/scripts/summary'
@@ -29,6 +30,28 @@ class Summary(unittest.TestCase):
         batch = self.call(tool,'scan','.','视频.mp4').splitlines()[-1].split()[1]
         rows = json.loads((self.data/'batches'/f'{batch}.json').read_text())['items']
         return batch, rows
+
+    def test_trace_across_commands(self):
+        trace = self.root/'events.jsonl'
+        with patch.dict(os.environ, VIDEOMIND_TRACE=str(trace), VIDEOMIND_RUN_ID='trial-1'):
+            batch, rows = self.scan(SUMMARY)
+            for row in rows:
+                work = self.data/'works'/row['id']
+                work.mkdir(parents=True)
+                (work/'原稿.txt').write_text('private-transcript')
+                (work/'原稿.srt').touch()
+            self.call(SUMMARY,'run',batch)
+            self.call(SUMMARY,'save',batch,body='',ok=False)
+            self.call(SUMMARY,'save',batch,body='# private-note')
+        raw = trace.read_text()
+        events = [json.loads(line) for line in raw.splitlines()]
+        self.assertTrue(all(e['v']==1 and e['run_id']=='trial-1' and e['batch']==batch for e in events))
+        self.assertEqual([e['item'] for e in events if e['event']=='transcript.cache' and e['hit']],[1,2])
+        self.assertIn('summary.save.error',[e['event'] for e in events])
+        self.assertEqual(events[-2]['items'],[1,2])
+        self.assertEqual(events[-1]['event'],'summary.save.ok')
+        self.assertNotIn('private-',raw)
+        self.assertNotIn(str(self.root),raw)
 
     def test_shared_cache(self):
         batch, rows = self.scan(SUMMARY)

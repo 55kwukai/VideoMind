@@ -1,4 +1,6 @@
 import json
+import os
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -9,6 +11,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1]/p) for p in ('.agents/sk
 from selection import rank, sample_times, search
 from formats import detect as detect_frames
 from render import refine
+from runtime_trace import emit, span
 
 
 def sample(t, faces=1, **changes):
@@ -19,6 +22,46 @@ def sample(t, faces=1, **changes):
 
 
 class Selection(unittest.TestCase):
+    def test_trace_optional_and_nonblocking(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,VIDEOMIND_TRACE=''):
+            path = Path(tmp)/'trace.jsonl'
+            with patch('runtime_trace.os.open',side_effect=AssertionError):
+                emit('disabled')
+            os.environ['VIDEOMIND_TRACE'] = str(path)
+            with span('test',item=1):
+                emit('inside')
+            emit('outside')
+            self.assertEqual(path.stat().st_mode & 0o077,0)
+            events = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(events[1]['item'],1)
+            self.assertNotIn('item',events[-1])
+            before = path.read_bytes()
+            link = Path(tmp)/'link'
+            link.symlink_to(path)
+            for target in (link, path/'missing', Path(tmp)):
+                os.environ['VIDEOMIND_TRACE'] = str(target)
+                emit('unwritable')
+            self.assertEqual(path.read_bytes(),before)
+
+    def test_trace_frame_decisions(self):
+        def read(times,scale):
+            return [sample(t,left=.01 if scale=='full' else .25) for t in times]
+        baseline = search(5,read,1)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ):
+            path = Path(tmp)/'trace.jsonl'
+            os.environ['VIDEOMIND_TRACE'] = str(path)
+            self.assertEqual(search(5,read,1),baseline)
+            card = json.dumps(dict(seconds=9,tag='other',endCard=True))
+            with patch('formats.subprocess.check_output',return_value=card):
+                with self.assertRaises(ValueError):
+                    detect_frames('video',[],[9])
+                detect_frames('video',[],9)
+            events = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(sum(c['shortlisted'] for c in events[0]['candidates']),5)
+            self.assertEqual(events[2]['candidates'][0]['rejected'],'quality')
+            self.assertEqual(events[-2]['samples'][0]['rejected'],'end_card')
+            self.assertIsNone(events[-1]['samples'][0]['rejected'])
+
     def test_douyin_card_cannot_set_layout_or_win_refinement(self):
         card = dict(seconds=9,tag='other',endCard=True)
         scene = dict(seconds=3,tag='solo')
